@@ -29,14 +29,31 @@ def guardar(ctx, estado: dict) -> None:
     os.replace(tmp, ruta)
 
 
+_CAMPOS_SELLADOS = ("id", "titulo", "descripcion", "criterio", "verificacion")
+
+
 def _huella(estado: dict) -> str:
-    """Huella de lo que importa para la seguridad: qué tareas hay y qué comando verifica cada una."""
-    datos = [(t["id"], t["titulo"], t.get("verificacion")) for t in estado["tareas"]]
+    """Huella de todo lo que llega al prompt o se ejecuta: tareas, criterios y comandos."""
+    datos = [[t.get(c) for c in _CAMPOS_SELLADOS] for t in estado["tareas"]]
     return hashlib.sha256(json.dumps(datos, ensure_ascii=False).encode()).hexdigest()
 
 
+def aprobar_verificaciones(ctx, estado: dict) -> None:
+    """Activa los comandos de verificación propuestos por Claude (sólo tras la aprobación del usuario)."""
+    for t in estado["tareas"]:
+        if t.get("verificacion_propuesta"):
+            t["verificacion"] = t["verificacion_propuesta"]
+    guardar(ctx, estado)
+    sellar(ctx, estado)
+
+
 def _ruta_sello(ctx) -> Path:
-    """El sello vive FUERA del proyecto (~/.kitclaude/sellos), donde Claude no puede escribir."""
+    """El sello vive FUERA del proyecto (~/.kitclaude/sellos).
+
+    Las herramientas de archivos de Claude no pueden escribir fuera del proyecto y el guardián
+    bloquea los comandos que mencionan .kitclaude. No es una garantía absoluta (Bash puede
+    ejecutar código arbitrario): para eso, corre el kit en un contenedor (ver README).
+    """
     carpeta = Path(os.environ.get("KIT_SELLOS") or Path.home() / ".kitclaude" / "sellos")
     carpeta.mkdir(parents=True, exist_ok=True)
     return carpeta / (hashlib.sha256(str(ctx.raiz).encode()).hexdigest()[:20] + ".sha256")

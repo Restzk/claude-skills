@@ -19,7 +19,8 @@ _PATRONES: list[tuple[str, str]] = [
      "fusionar o reescribir historia requiere tu aprobación (lo hace el kit)"),
     (r"\bgit\b[^|;&\n]*\sbranch\s+-D\b|\bgit\b[^|;&\n]*\sreflog\s+expire\b", "borrado irreversible en git"),
     # El estado (.kit/) y la configuración (kit.toml) del kit no se tocan desde Claude.
-    (r"(^|[\s\"'=/\\])\.kit([/\\\s\"']|$)|\bkit\.toml\b", "estado o configuración del kit (protegidos)"),
+    (r"(^|[\s\"'=/\\])\.kit([/\\\s\"']|$)|\bkit\.toml\b|\.kitclaude\b|\bKIT_SELLOS\b",
+     "estado o configuración del kit (protegidos)"),
     (r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|\n]*\|\s*(sudo\s+)?"
      r"(sh|bash|zsh|dash|python3?|perl|ruby|node|iex|invoke-expression|pwsh|powershell)\b",
      "descargar y ejecutar código remoto (curl | sh)"),
@@ -129,7 +130,11 @@ def verificar_patron(patron: str | None) -> str | None:
         return None
     if _ENV_EN_COMANDO.search(patron) or re.search(r"\.(ssh|aws|gnupg)\b", patron, re.IGNORECASE):
         return f"el patrón de búsqueda podría leer secretos: {patron}"
-    for segmento in re.split(r"[/\\]", patron):
+    # Normaliza la sintaxis glob para que fnmatch la entienda igual que el buscador real:
+    # `[^x]` (negación) -> `[!x]`, y los escapes `\x` -> `x`.
+    normal = re.sub(r"\[\^", "[!", patron)
+    normal = re.sub(r"\\(.)", r"\1", normal)
+    for segmento in re.split(r"/", normal):
         if segmento in ("", "*", "**"):
             continue
         for alternativa in _expandir_llaves(segmento):

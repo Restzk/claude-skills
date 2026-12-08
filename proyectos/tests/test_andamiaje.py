@@ -97,6 +97,19 @@ class Andamiaje(PruebaConRepo):
         self.assertTrue(any("DETENIDO" in m for m in mensajes))
         self.assertFalse((self.raiz / "x.txt").exists())
 
+    def test_verificacion_propuesta_no_se_activa_sola(self):
+        plan = json.loads(PLAN)
+        plan[0]["verificacion"] = "python otro_test.py"
+        self.poner_guion([{"resultado": json.dumps(plan)}])
+        planificador.planificar(self.ctx, "spec")
+        t1 = tareas.cargar(self.ctx)["tareas"][0]
+        self.assertIsNone(t1["verificacion"])
+        self.assertEqual(t1["verificacion_propuesta"], "python otro_test.py")
+        tareas.aprobar_verificaciones(self.ctx, tareas.cargar(self.ctx))
+        estado = tareas.cargar(self.ctx)
+        self.assertEqual(estado["tareas"][0]["verificacion"], "python otro_test.py")
+        self.assertTrue(tareas.sello_valido(self.ctx, estado))
+
     def test_plan_manipulado_no_se_ejecuta(self):
         self.planificar()
         estado = tareas.cargar(self.ctx)

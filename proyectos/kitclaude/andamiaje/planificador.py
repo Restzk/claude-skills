@@ -36,7 +36,10 @@ def planificar(ctx, spec: str, presupuesto: Presupuesto | None = None) -> list[d
             raise ValueError(f"La tarea {i} no tiene título o criterio de terminado")
         lista.append({
             "id": f"T{i}", "titulo": t["titulo"].strip(), "descripcion": t.get("descripcion", "").strip(),
-            "criterio": t["criterio"].strip(), "verificacion": t.get("verificacion") or None,
+            # El comando propio que sugiere Claude NO se activa solo: queda como propuesta hasta
+            # que el usuario lo apruebe (cli._plan -> tareas.aprobar_verificaciones).
+            "criterio": t["criterio"].strip(), "verificacion": None,
+            "verificacion_propuesta": t.get("verificacion") or None,
             "estado": tareas.PENDIENTE, "intentos": 0,
         })
     estado = {"spec": spec, "tareas": lista}

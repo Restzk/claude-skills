@@ -51,7 +51,8 @@ class ComandosProhibidos(unittest.TestCase):
     def test_bloquea_evasiones(self):
         for cmd in ["git -C . push origin main", "git -c user.name=x push", "git --no-pager merge x",
                     "echo {} > .kit/tareas.json", "rm .kit/reglas.md", "sed -i s/true/false/ kit.toml",
-                    "ln -s ~/.aws credenciales", "ln -s /etc enlace"]:
+                    "ln -s ~/.aws credenciales", "ln -s /etc enlace",
+                    "python -c \"open('C:/Users/x/.kitclaude/sellos/a','w')\""]:
             with self.subTest(cmd=cmd):
                 self.assertIsNotNone(self.bloqueado(cmd), cmd)
 
@@ -59,7 +60,8 @@ class ComandosProhibidos(unittest.TestCase):
         self.assertIsNotNone(comandos.verificar_patron("**/.env*"))
         self.assertIsNotNone(comandos.verificar_patron("**/.ssh/*"))
         self.assertIsNone(comandos.verificar_patron("**/*.py"))
-        for evasivo in ["**/.[e]nv", "**/.e?v", "**/{.env,x}", ".*", "**/.s[s]h/*"]:
+        for evasivo in ["**/.[e]nv", "**/.e?v", "**/{.env,x}", ".*", "**/.s[s]h/*",
+                        "**/.[^x]nv", "**/\\.env", "**/.e\\nv"]:
             with self.subTest(patron=evasivo):
                 self.assertIsNotNone(comandos.verificar_patron(evasivo))
         self.assertIsNotNone(comandos.verificar_busqueda(str(Path.home()), RAIZ))

@@ -36,7 +36,7 @@ claude-skills/
     │   ├── errores/             ← Sistema 2
     │   ├── investigacion/       ← Sistema 3
     │   └── paralelo/            ← Sistema 4
-    ├── tests/                   ← 51 pruebas con Claude simulado (0 tokens)
+    ├── tests/                   ← 52 pruebas con Claude simulado (0 tokens)
     └── pyproject.toml
 ```
 

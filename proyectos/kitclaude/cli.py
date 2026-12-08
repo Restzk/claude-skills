@@ -60,17 +60,15 @@ def _plan(ctx, args) -> int:
     spec = Path(args.spec).read_text(encoding="utf-8")
     lista = planificador.planificar(ctx, spec)
     for t in lista:
-        verif = f"\n     verificación propia: {t['verificacion']}" if t["verificacion"] else ""
+        verif = f"\n     verificación propuesta: {t['verificacion_propuesta']}" if t["verificacion_propuesta"] else ""
         print(f"  {t['id']}. {t['titulo']}\n     terminado cuando: {t['criterio']}{verif}")
-    # Los comandos de verificación propios los escribió Claude: se ejecutan sólo si los apruebas.
-    if any(t["verificacion"] for t in lista) and not aprobacion.confirmar(
-            "¿Aceptas los comandos de verificación propios que propuso Claude?"):
-        estado = tareas.cargar(ctx)
-        for t in estado["tareas"]:
-            t["verificacion"] = None
-        tareas.guardar(ctx, estado)
-        tareas.sellar(ctx, estado)
-        print("Se usará el comando general de kit.toml para todas las tareas.")
+    # Los comandos propuestos los escribió Claude: quedan inactivos salvo que los apruebes.
+    if any(t["verificacion_propuesta"] for t in lista):
+        if aprobacion.confirmar("¿Aceptas los comandos de verificación propios que propuso Claude?"):
+            tareas.aprobar_verificaciones(ctx, tareas.cargar(ctx))
+            print("Comandos propuestos activados.")
+        else:
+            print("Se usará el comando general de kit.toml para todas las tareas.")
     print(f"\n{len(lista)} tareas guardadas en .kit/tareas.json. Revisa el plan y corre `kit ejecutar`.")
     return 0
 
