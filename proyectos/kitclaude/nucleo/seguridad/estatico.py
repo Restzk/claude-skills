@@ -73,6 +73,8 @@ def _bandit_scan(cmd: list[str], raiz: Path, archivos: list[str]) -> ResultadoEs
 
 
 def analizar(ctx, raiz: Path, archivos: list[str]) -> ResultadoEstatico:
+    # Prefijo ./ : un archivo llamado "--config=..." no puede inyectarse como opción del escáner.
+    archivos = [a if a.startswith("./") else "./" + a for a in archivos]
     codigo = [a for a in archivos if Path(a).suffix.lower() in EXTENSIONES_CODIGO
               or Path(a).name.lower() == "dockerfile"]
     if not codigo:

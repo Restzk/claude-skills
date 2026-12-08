@@ -22,11 +22,13 @@ class Informe:
     secretos: list[Hallazgo] = field(default_factory=list)
     estatico: ResultadoEstatico = field(default_factory=lambda: ResultadoEstatico(True))
     dependencias: ResultadoDependencias = field(default_factory=ResultadoDependencias)
+    configuracion: list[str] = field(default_factory=list)
 
     def bloqueos(self) -> list[str]:
         return ([f"SECRETO: {h}" for h in self.secretos]
                 + [f"ESTÁTICO: {h}" for h in self.estatico.hallazgos]
-                + [f"DEPENDENCIA: {h}" for h in self.dependencias.hallazgos])
+                + [f"DEPENDENCIA: {h}" for h in self.dependencias.hallazgos]
+                + [f"CONFIGURACIÓN: {h}" for h in self.configuracion])
 
     def texto(self) -> str:
         """Resumen corto (también se usa como contexto de error para reintentos)."""
@@ -46,8 +48,11 @@ def chequear(ctx, raiz: Path | None = None, base: str = "HEAD") -> Informe:
         deps = auditar(ctx, raiz, base)
     else:
         deps = ResultadoDependencias()
-    informe = Informe(ok=not secretos and estatico.ok and deps.ok, secretos=secretos,
-                      estatico=estatico, dependencias=deps)
+    # Claude no debe poder relajar los controles editando la configuración del kit.
+    configuracion = [f"{a} modificado: revísalo y commitéalo tú" for a in archivos
+                     if Path(a).name == "kit.toml" or Path(a).parts[:1] == (".kit",)]
+    informe = Informe(ok=not secretos and estatico.ok and deps.ok and not configuracion,
+                      secretos=secretos, estatico=estatico, dependencias=deps, configuracion=configuracion)
     auditoria.registrar(ctx, "chequeo_seguridad", raiz=str(raiz), base=base, ok=informe.ok,
                         archivos=len(archivos), bloqueos=informe.bloqueos()[:20],
                         escaner=estatico.herramienta)

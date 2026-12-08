@@ -13,9 +13,14 @@ from pathlib import Path
 from .seguridad.comandos import evaluar_comando
 
 
-def verificar(comando: str, cwd: Path, timeout: float | None = 600) -> tuple[bool, str]:
-    """Corre `comando` en `cwd`. Devuelve (pasó, salida combinada)."""
-    razon = evaluar_comando(comando, Path(cwd))
+def verificar(comando: str, cwd: Path, timeout: float | None = 600,
+              extra: list[str] | tuple[str, ...] = ()) -> tuple[bool, str]:
+    """Corre `comando` en `cwd`. Devuelve (pasó, salida combinada).
+
+    OJO: ejecuta código escrito por Claude (los tests). Para máxima seguridad corre el kit dentro
+    de un contenedor o máquina virtual sin credenciales (ver README, "Limitaciones").
+    """
+    razon = evaluar_comando(comando, Path(cwd), extra=extra)
     if razon:
         return False, f"Comando de verificación bloqueado por el kit de seguridad: {razon}"
     if timeout is not None and not math.isfinite(timeout):

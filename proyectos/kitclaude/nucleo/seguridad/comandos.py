@@ -12,10 +12,13 @@ from pathlib import Path
 
 # (expresión regular, razón). Se buscan sin distinguir mayúsculas en todo el comando.
 _PATRONES: list[tuple[str, str]] = [
-    (r"\bgit\s+push\b", "git push: sólo lo haces tú, con aprobación"),
-    (r"\bgit\s+(merge|rebase|filter-branch)\b|\bgh\s+pr\s+merge\b",
+    # [^|;&\n]* salta opciones globales de git (git -C x push, git -c a=b push...).
+    (r"\bgit\b[^|;&\n]*\spush\b", "git push: sólo lo haces tú, con aprobación"),
+    (r"\bgit\b[^|;&\n]*\s(merge|rebase|filter-branch)\b|\bgh\s+pr\s+merge\b",
      "fusionar o reescribir historia requiere tu aprobación (lo hace el kit)"),
-    (r"\bgit\s+branch\s+-D\b|\bgit\s+reflog\s+expire\b", "borrado irreversible en git"),
+    (r"\bgit\b[^|;&\n]*\sbranch\s+-D\b|\bgit\b[^|;&\n]*\sreflog\s+expire\b", "borrado irreversible en git"),
+    # El estado (.kit/) y la configuración (kit.toml) del kit no se tocan desde Claude.
+    (r"(^|[\s\"'=/\\])\.kit([/\\\s\"']|$)|\bkit\.toml\b", "estado o configuración del kit (protegidos)"),
     (r"\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|\n]*\|\s*(sudo\s+)?"
      r"(sh|bash|zsh|dash|python3?|perl|ruby|node|iex|invoke-expression|pwsh|powershell)\b",
      "descargar y ejecutar código remoto (curl | sh)"),
@@ -61,7 +64,8 @@ def _resolver(objetivo: str, cwd: Path) -> Path:
     p = Path(os.path.expanduser(objetivo))
     if not p.is_absolute():
         p = cwd / p
-    return Path(os.path.normpath(p))
+    # resolve() sigue enlaces simbólicos: un symlink dentro del proyecto que apunta afuera cuenta como afuera.
+    return Path(os.path.normpath(p)).resolve()
 
 
 def fuera_del_proyecto(objetivo: str, raiz: Path, cwd: Path) -> bool:
@@ -94,6 +98,17 @@ def verificar_ruta(ruta: str | None, raiz: Path, escritura: bool) -> str | None:
         return f"acceso a archivo de secretos .env: {ruta}"
     if escritura and fuera_del_proyecto(str(p), raiz, raiz):
         return f"escritura fuera del proyecto: {ruta}"
+    if escritura and (p.name == "kit.toml" or ".kit" in p.parts):
+        return f"estado o configuración del kit (protegidos): {ruta}"
+    return None
+
+
+def verificar_patron(patron: str | None) -> str | None:
+    """Patrones de Grep/Glob que podrían alcanzar secretos (.env, ~/.ssh...)."""
+    if not patron:
+        return None
+    if _ENV_EN_COMANDO.search(patron) or re.search(r"\.(ssh|aws|gnupg)\b", patron, re.IGNORECASE):
+        return f"el patrón de búsqueda podría leer secretos: {patron}"
     return None
 
 
@@ -129,6 +144,10 @@ def evaluar_comando(comando: str, raiz: Path, cwd: Path | None = None,
             for objetivo in objetivos:
                 if fuera_del_proyecto(objetivo, raiz, cwd):
                     return f"borrado fuera del proyecto: {objetivo}"
+        elif nombre == "ln" and any(a.startswith("-") and "s" in a for a in argumentos):
+            for objetivo in [a for a in argumentos if not a.startswith("-")]:
+                if fuera_del_proyecto(objetivo, raiz, cwd):
+                    return f"enlace simbólico hacia fuera del proyecto: {objetivo}"
         elif nombre == "chmod":
             objetivos = [a for a in argumentos if not a.startswith("-")][1:]
             for objetivo in objetivos:

@@ -75,7 +75,8 @@ def ejecutar_tarea(ctx, estado: dict, tarea: dict, total: Presupuesto, usar_inve
             prompt = construir_prompt(tarea, n_total, comando, brief, errores.reglas_activas(ctx),
                                       T.ultimas_notas(ctx), error)
             resp = claude.ejecutar(ctx, prompt, "codigo", pres)
-            ok, salida_v = verificar(comando, ctx.raiz, min(cfg["tiempo_verificacion_seg"], pres.restante_seg()))
+            ok, salida_v = verificar(comando, ctx.raiz, min(cfg["tiempo_verificacion_seg"], pres.restante_seg()),
+                                     ctx.cfg["seguridad"].get("comandos_prohibidos_extra", []))
             tipo = "verificacion"
             if ok:
                 informe = chequear(ctx, ctx.raiz, checkpoint)

@@ -87,7 +87,7 @@ def _prompt(tarea: str, enfoque: str, brief: str, comando: str) -> str:
 
 def _evaluar(ctx, c: Candidato, base: str, comando: str, timeout: float) -> None:
     c.archivos, c.lineas = gitutil.estadisticas(c.ruta, base)
-    c.verif_ok, salida = verificar(comando, c.ruta, timeout)
+    c.verif_ok, salida = verificar(comando, c.ruta, timeout, ctx.cfg["seguridad"].get("comandos_prohibidos_extra", []))
     c.salida_verif = cola(salida, 500)
     if c.verif_ok:
         informe = chequear(ctx, c.ruta, base)

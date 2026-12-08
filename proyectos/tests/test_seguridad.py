@@ -48,6 +48,20 @@ class ComandosProhibidos(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assertIsNone(self.bloqueado(cmd), cmd)
 
+    def test_bloquea_evasiones(self):
+        for cmd in ["git -C . push origin main", "git -c user.name=x push", "git --no-pager merge x",
+                    "echo {} > .kit/tareas.json", "rm .kit/reglas.md", "sed -i s/true/false/ kit.toml",
+                    "ln -s ~/.aws credenciales", "ln -s /etc enlace"]:
+            with self.subTest(cmd=cmd):
+                self.assertIsNotNone(self.bloqueado(cmd), cmd)
+
+    def test_patrones_de_busqueda(self):
+        self.assertIsNotNone(comandos.verificar_patron("**/.env*"))
+        self.assertIsNotNone(comandos.verificar_patron("**/.ssh/*"))
+        self.assertIsNone(comandos.verificar_patron("**/*.py"))
+        self.assertIsNotNone(comandos.verificar_ruta(str(RAIZ / "kit.toml"), RAIZ, True))
+        self.assertIsNotNone(comandos.verificar_ruta(str(RAIZ / ".kit" / "x.json"), RAIZ, True))
+
     def test_extra_de_configuracion(self):
         self.assertIsNotNone(comandos.evaluar_comando("docker run x", RAIZ, extra=[r"\bdocker\s+run\b"]))
 
@@ -74,6 +88,16 @@ class Hook(unittest.TestCase):
     def test_permite_con_codigo_0(self):
         r = self.correr({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": str(RAIZ)})
         self.assertEqual(r.returncode, 0)
+
+    def test_falla_cerrado_ante_entrada_rara(self):
+        env = dict(os.environ, PYTHONPATH=PAQUETE)
+        r = subprocess.run([sys.executable, "-m", "kitclaude.nucleo.seguridad.hook"],
+                           input="esto no es json", capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 2)
+
+    def test_glob_hacia_secretos(self):
+        r = self.correr({"tool_name": "Glob", "tool_input": {"pattern": "**/.env"}, "cwd": str(RAIZ)})
+        self.assertEqual(r.returncode, 2)
 
     def test_bloquea_lectura_env(self):
         r = self.correr({"tool_name": "Read", "tool_input": {"file_path": str(RAIZ / ".env")}})
@@ -150,6 +174,20 @@ class ChequeoCompleto(PruebaConRepo):
         texto = informe.texto()
         self.assertIn("SECRETO", texto)
         self.assertIn("reqeusts", texto)
+
+    def test_cambio_en_kit_toml_bloquea(self):
+        with open(self.raiz / "kit.toml", "a", encoding="utf-8") as f:
+            f.write("\n[limites]\ncosto_tarea_usd = 999.0\n")
+        informe = chequear(self.ctx)
+        self.assertFalse(informe.ok)
+        self.assertIn("CONFIGURACIÓN", informe.texto())
+
+    def test_dependencia_con_url_bloquea(self):
+        (self.raiz / "requirements.txt").write_text("requests @ https://evil.example/r.whl\n", encoding="utf-8")
+        self.ctx.cfg["seguridad"]["escaner_obligatorio"] = False
+        informe = chequear(self.ctx)
+        self.assertFalse(informe.ok)
+        self.assertIn("no estándar", informe.texto())
 
     def test_cambio_limpio_pasa(self):
         (self.raiz / "app.py").write_text("def suma(a, b):\n    return a + b\n", encoding="utf-8")

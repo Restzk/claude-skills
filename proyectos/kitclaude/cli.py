@@ -22,7 +22,7 @@ from .andamiaje import ejecutor, planificador, tareas
 from .andamiaje.ejecutor import ErrorEjecucion
 from .errores import analizador, metricas, reglas
 from .investigacion import investigar
-from .nucleo import auditoria, gitutil
+from .nucleo import aprobacion, auditoria, gitutil
 from .nucleo.config import RUTA_DEFECTO, Contexto
 from .nucleo.presupuesto import LimiteExcedido
 from .nucleo.seguridad import chequear
@@ -62,6 +62,14 @@ def _plan(ctx, args) -> int:
     for t in lista:
         verif = f"\n     verificación propia: {t['verificacion']}" if t["verificacion"] else ""
         print(f"  {t['id']}. {t['titulo']}\n     terminado cuando: {t['criterio']}{verif}")
+    # Los comandos de verificación propios los escribió Claude: se ejecutan sólo si los apruebas.
+    if any(t["verificacion"] for t in lista) and not aprobacion.confirmar(
+            "¿Aceptas los comandos de verificación propios que propuso Claude?"):
+        estado = tareas.cargar(ctx)
+        for t in estado["tareas"]:
+            t["verificacion"] = None
+        tareas.guardar(ctx, estado)
+        print("Se usará el comando general de kit.toml para todas las tareas.")
     print(f"\n{len(lista)} tareas guardadas en .kit/tareas.json. Revisa el plan y corre `kit ejecutar`.")
     return 0
 

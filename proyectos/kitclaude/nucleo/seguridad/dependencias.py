@@ -138,6 +138,9 @@ def leer(textos: dict[str, str | None]) -> dict[str, dict[str, str]]:
     return res
 
 
+_SPEC_VALIDA = re.compile(r"((~=|==|!=|<=|>=|<|>|===)[\w.*+!-]+)?(,(~=|==|!=|<=|>=|<|>|===)[\w.*+!-]+)*")
+
+
 def _pip_audit() -> list[str] | None:
     if importlib.util.find_spec("pip_audit"):
         return [sys.executable, "-m", "pip_audit"]
@@ -146,6 +149,14 @@ def _pip_audit() -> list[str] | None:
 
 
 def _auditar_python(ctx, nuevas: dict[str, str], res: ResultadoDependencias, obligatorio: bool):
+    # Sólo especificadores estándar (sin URLs, rutas ni opciones de pip) son aceptables; se revisa
+    # siempre, haya o no pip-audit instalado.
+    raros = [n + v for n, v in nuevas.items() if not _SPEC_VALIDA.fullmatch(v.replace(" ", ""))]
+    if raros:
+        res.hallazgos.append(f"dependencias con especificación no estándar (URL u opciones): {', '.join(raros)[:200]}")
+        nuevas = {n: v for n, v in nuevas.items() if n + v not in raros}
+        if not nuevas:
+            return
     cmd = _pip_audit()
     if not cmd:
         msg = "pip-audit no está instalado: no se pudieron revisar vulnerabilidades de paquetes Python nuevos"
