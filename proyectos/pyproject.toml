@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kitclaude"
+version = "0.1.0"
+description = "Kit para hacer a Claude Code más confiable en tareas largas: andamiaje, análisis de errores, investigación previa, instancias en paralelo y chequeo de seguridad."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+# Sin dependencias obligatorias: sólo la biblioteca estándar de Python.
+dependencies = []
+
+[project.optional-dependencies]
+# Escáneres recomendados para el chequeo de seguridad (Semgrep se instala aparte si lo quieres).
+seguridad = ["bandit>=1.7", "pip-audit>=2.7"]
+
+[project.scripts]
+kit = "kitclaude.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["kitclaude*"]
+
+[tool.setuptools.package-data]
+kitclaude = ["kit.toml"]
