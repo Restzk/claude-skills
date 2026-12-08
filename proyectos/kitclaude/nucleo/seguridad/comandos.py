@@ -132,14 +132,19 @@ def verificar_patron(patron: str | None) -> str | None:
         return f"el patrón de búsqueda podría leer secretos: {patron}"
     # Normaliza la sintaxis glob para que fnmatch la entienda igual que el buscador real:
     # `[^x]` (negación) -> `[!x]`, y los escapes `\x` -> `x`.
-    normal = re.sub(r"\[\^", "[!", patron)
-    normal = re.sub(r"\\(.)", r"\1", normal)
-    for segmento in re.split(r"/", normal):
-        if segmento in ("", "*", "**"):
-            continue
-        for alternativa in _expandir_llaves(segmento):
-            if any(fnmatch.fnmatchcase(n, alternativa.lower()) for n in _NOMBRES_SECRETOS):
-                return f"el patrón de búsqueda podría leer secretos: {patron}"
+    # Se revisan DOS lecturas, porque depende del buscador y del sistema:
+    #   a) `\` como separador de carpetas (Windows), sin quitar escapes;
+    #   b) `\` como escape (glob POSIX), quitándolos.
+    # Si cualquiera de las dos alcanza un secreto, se bloquea.
+    base = re.sub(r"\[\^", "[!", patron)
+    lecturas = [re.split(r"[/\\]", base), re.split(r"/", re.sub(r"\\(.)", r"\1", base))]
+    for segmentos in lecturas:
+        for segmento in segmentos:
+            if segmento in ("", "*", "**"):
+                continue
+            for alternativa in _expandir_llaves(segmento):
+                if any(fnmatch.fnmatchcase(n, alternativa.lower()) for n in _NOMBRES_SECRETOS):
+                    return f"el patrón de búsqueda podría leer secretos: {patron}"
     return None
 
 

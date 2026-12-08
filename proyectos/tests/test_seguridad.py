@@ -61,7 +61,7 @@ class ComandosProhibidos(unittest.TestCase):
         self.assertIsNotNone(comandos.verificar_patron("**/.ssh/*"))
         self.assertIsNone(comandos.verificar_patron("**/*.py"))
         for evasivo in ["**/.[e]nv", "**/.e?v", "**/{.env,x}", ".*", "**/.s[s]h/*",
-                        "**/.[^x]nv", "**/\\.env", "**/.e\\nv"]:
+                        "**/.[^x]nv", "**/\\.env", "**/.e\\nv", "src\\.e?v", "x\\.[e]nv"]:
             with self.subTest(patron=evasivo):
                 self.assertIsNotNone(comandos.verificar_patron(evasivo))
         self.assertIsNotNone(comandos.verificar_busqueda(str(Path.home()), RAIZ))
