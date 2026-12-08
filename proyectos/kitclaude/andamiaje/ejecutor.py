@@ -118,6 +118,9 @@ def ejecutar(ctx, usar_investigacion: bool | None = None, reintentar_bloqueadas:
     estado = T.cargar(ctx)
     if not estado["tareas"]:
         raise ErrorEjecucion("No hay tareas: primero corre `kit plan <especificacion.md>`.")
+    if not T.sello_valido(ctx, estado):
+        raise ErrorEjecucion("Las tareas o sus comandos de verificación cambiaron desde que se aprobó el plan "
+                             "(.kit/tareas.json no coincide con su sello). Revísalo y vuelve a correr `kit plan`.")
     if not gitutil.es_repo(ctx.raiz):
         raise ErrorEjecucion("El proyecto debe ser un repositorio git (los puntos de control son commits).")
     if gitutil.git(ctx.raiz, "status", "--porcelain").strip():

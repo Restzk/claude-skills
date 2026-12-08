@@ -69,6 +69,7 @@ def _plan(ctx, args) -> int:
         for t in estado["tareas"]:
             t["verificacion"] = None
         tareas.guardar(ctx, estado)
+        tareas.sellar(ctx, estado)
         print("Se usará el comando general de kit.toml para todas las tareas.")
     print(f"\n{len(lista)} tareas guardadas en .kit/tareas.json. Revisa el plan y corre `kit ejecutar`.")
     return 0

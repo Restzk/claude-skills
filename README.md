@@ -36,7 +36,7 @@ claude-skills/
     │   ├── errores/             ← Sistema 2
     │   ├── investigacion/       ← Sistema 3
     │   └── paralelo/            ← Sistema 4
-    ├── tests/                   ← 48 pruebas con Claude simulado (0 tokens)
+    ├── tests/                   ← 51 pruebas con Claude simulado (0 tokens)
     └── pyproject.toml
 ```
 
@@ -208,7 +208,7 @@ paralelo con juez, fusión con aprobación y la línea de comandos de principio 
 
 - El guardián analiza el texto del comando: un comando ofuscado a propósito podría evadirlo. Por eso hay varias capas (reglas `deny` nativas, sin `push`, puntos de control, auditoría) y el guardián falla cerrado ante cualquier error.
 - La verificación ejecuta código escrito por Claude (los tests) en tu máquina. Para máxima seguridad, corre el kit dentro de un contenedor o máquina virtual sin credenciales ni acceso a `~/.ssh`.
-- Claude no puede editar `kit.toml` ni `.kit/`: si un cambio los toca, el chequeo de seguridad lo bloquea para que lo revises tú.
+- Claude no puede editar `kit.toml` ni `.kit/`: si un cambio los toca, el chequeo de seguridad lo bloquea. Además el plan aprobado queda sellado en `~/.kitclaude/sellos` (fuera del proyecto): si alguien cambia `tareas.json` o sus comandos de verificación, `kit ejecutar` se niega a correr.
 - La detección de typosquatting compara contra una lista de paquetes populares; no reemplaza una auditoría manual.
 - Las pruebas simulan a Claude Code; antes de una corrida larga, prueba con una spec chica y topes bajos.
 

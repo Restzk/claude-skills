@@ -39,6 +39,8 @@ def planificar(ctx, spec: str, presupuesto: Presupuesto | None = None) -> list[d
             "criterio": t["criterio"].strip(), "verificacion": t.get("verificacion") or None,
             "estado": tareas.PENDIENTE, "intentos": 0,
         })
-    tareas.guardar(ctx, {"spec": spec, "tareas": lista})
+    estado = {"spec": spec, "tareas": lista}
+    tareas.guardar(ctx, estado)
+    tareas.sellar(ctx, estado)
     tareas.anotar_progreso(ctx, f"Plan creado con {len(lista)} tareas (costo US${r.costo_usd:.3f}).")
     return lista

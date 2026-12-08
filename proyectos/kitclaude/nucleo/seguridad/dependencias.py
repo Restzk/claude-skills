@@ -84,11 +84,18 @@ def _de_requirements(texto: str) -> dict[str, str]:
     deps = {}
     for linea in texto.splitlines():
         linea = linea.split("#")[0].strip()
-        if not linea or linea.startswith("-"):
+        if not linea:
+            continue
+        # Opciones de pip (--index-url, -e git+..., -r otro.txt) y líneas ilegibles NO se ignoran:
+        # se registran con una especificación inválida para que, si son nuevas, bloqueen.
+        if linea.startswith("-"):
+            deps[f"<opción {linea[:60]}>"] = "@opcion"
             continue
         m = re.match(r"([A-Za-z0-9][A-Za-z0-9._-]*)(\[.*?\])?(.*)", linea)
         if m:
             deps[normalizar(m.group(1), "python")] = m.group(3).split(";")[0].strip()
+        else:
+            deps[f"<línea {linea[:60]}>"] = "@ilegible"
     return deps
 
 
@@ -102,8 +109,13 @@ def _de_pyproject(texto: str) -> dict[str, str]:
         lista += extra
     deps = _de_requirements("\n".join(lista))
     for n, v in datos.get("tool", {}).get("poetry", {}).get("dependencies", {}).items():
-        if n.lower() != "python":
-            deps[normalizar(n, "python")] = v if isinstance(v, str) else ""
+        if n.lower() == "python":
+            continue
+        if isinstance(v, dict):
+            # {git = ..., url = ..., path = ...} trae código de fuera del índice: no estándar.
+            fuente = next((k for k in ("git", "url", "path", "file", "source") if k in v), None)
+            v = f"@{fuente}" if fuente else str(v.get("version", ""))
+        deps[normalizar(n, "python")] = v if isinstance(v, str) else "@ilegible"
     return deps
 
 
@@ -215,6 +227,10 @@ def auditar(ctx, raiz: Path, base: str) -> ResultadoDependencias:
         if eco == "python":
             _auditar_python(ctx, nuevas, res, obligatorio)
         else:
+            # git+, file:, http(s):, github:, link:, npm:alias o usuario/repo: fuera del registro.
+            raras = [f"{n}@{v}" for n, v in nuevas.items() if ":" in v or "/" in v]
+            if raras:
+                res.hallazgos.append(f"dependencias npm fuera del registro: {', '.join(raras)[:200]}")
             _auditar_npm(raiz, res, obligatorio)
     res.ok = not res.hallazgos
     return res

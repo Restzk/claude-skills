@@ -5,9 +5,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
+from pathlib import Path
 
 PENDIENTE, EN_CURSO, HECHA, BLOQUEADA, DETENIDA = "pendiente", "en_curso", "hecha", "bloqueada", "detenida"
 
@@ -25,6 +27,30 @@ def guardar(ctx, estado: dict) -> None:
     tmp = ruta.with_suffix(".tmp")
     tmp.write_text(json.dumps(estado, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(tmp, ruta)
+
+
+def _huella(estado: dict) -> str:
+    """Huella de lo que importa para la seguridad: qué tareas hay y qué comando verifica cada una."""
+    datos = [(t["id"], t["titulo"], t.get("verificacion")) for t in estado["tareas"]]
+    return hashlib.sha256(json.dumps(datos, ensure_ascii=False).encode()).hexdigest()
+
+
+def _ruta_sello(ctx) -> Path:
+    """El sello vive FUERA del proyecto (~/.kitclaude/sellos), donde Claude no puede escribir."""
+    carpeta = Path(os.environ.get("KIT_SELLOS") or Path.home() / ".kitclaude" / "sellos")
+    carpeta.mkdir(parents=True, exist_ok=True)
+    return carpeta / (hashlib.sha256(str(ctx.raiz).encode()).hexdigest()[:20] + ".sha256")
+
+
+def sellar(ctx, estado: dict) -> None:
+    """Se llama cuando el usuario crea o aprueba el plan."""
+    _ruta_sello(ctx).write_text(_huella(estado), encoding="utf-8")
+
+
+def sello_valido(ctx, estado: dict) -> bool:
+    """False si alguien cambió las tareas o sus comandos de verificación después de aprobarlas."""
+    ruta = _ruta_sello(ctx)
+    return ruta.exists() and ruta.read_text(encoding="utf-8").strip() == _huella(estado)
 
 
 def anotar_progreso(ctx, texto: str) -> None:

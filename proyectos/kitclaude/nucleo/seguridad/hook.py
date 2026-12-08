@@ -14,7 +14,8 @@ import sys
 from pathlib import Path
 
 from kitclaude.nucleo.auditoria import registrar_en
-from kitclaude.nucleo.seguridad.comandos import evaluar_comando, verificar_patron, verificar_ruta
+from kitclaude.nucleo.seguridad.comandos import (evaluar_comando, verificar_busqueda, verificar_patron,
+                                                verificar_ruta)
 
 _ARCHIVOS_LECTURA = {"Read", "Grep", "Glob"}
 _ARCHIVOS_ESCRITURA = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -34,7 +35,7 @@ def decidir(datos: dict, proyecto: Path, extra: list[str]) -> tuple[str, str | N
         if not razon and herramienta in ("Grep", "Glob"):
             # Glob usa "pattern"; Grep filtra archivos con "glob".
             patron = entrada.get("pattern") if herramienta == "Glob" else entrada.get("glob")
-            razon = verificar_patron(patron)
+            razon = verificar_patron(patron) or verificar_busqueda(ruta, proyecto)
         return str(ruta or entrada.get("pattern") or ""), razon
     if herramienta == "WebFetch":
         return entrada.get("url", ""), None

@@ -44,7 +44,7 @@ class PruebaConRepo(unittest.TestCase):
         self._git("add", "-A")
         self._git("commit", "-q", "-m", "inicio")
         self.ctx = Contexto.crear(self.raiz)
-        self._env = {"KIT_FALSO_GUION": str(self.guion)}
+        self._env = {"KIT_FALSO_GUION": str(self.guion), "KIT_SELLOS": str(self.dir / "sellos")}
         import os
         self._env_previo = {k: os.environ.get(k) for k in self._env}
         os.environ.update(self._env)

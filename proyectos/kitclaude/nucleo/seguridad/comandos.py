@@ -5,6 +5,7 @@ Criterio: ante la duda, bloquear (por ejemplo, un `rm` con variables que no se p
 """
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shlex
@@ -103,12 +104,48 @@ def verificar_ruta(ruta: str | None, raiz: Path, escritura: bool) -> str | None:
     return None
 
 
+_NOMBRES_SECRETOS = (".env", ".env.local", ".env.production", ".ssh", ".aws", ".gnupg",
+                     "id_rsa", "id_ed25519")
+
+
+def _expandir_llaves(segmento: str) -> list[str]:
+    """Expande {a,b} (como hacen los globs) para revisar cada alternativa."""
+    m = re.search(r"\{([^{}]*)\}", segmento)
+    if not m:
+        return [segmento]
+    res = []
+    for opcion in m.group(1).split(","):
+        res += _expandir_llaves(segmento[:m.start()] + opcion + segmento[m.end():])
+    return res[:200]
+
+
 def verificar_patron(patron: str | None) -> str | None:
-    """Patrones de Grep/Glob que podrían alcanzar secretos (.env, ~/.ssh...)."""
+    """Patrones de Grep/Glob que podrían alcanzar secretos (.env, ~/.ssh...).
+
+    No basta con buscar el texto ".env": `.[e]nv`, `.e?v` o `{.env,x}` también lo alcanzan, así que
+    cada tramo del patrón se compara (como glob) contra nombres de secretos conocidos.
+    """
     if not patron:
         return None
     if _ENV_EN_COMANDO.search(patron) or re.search(r"\.(ssh|aws|gnupg)\b", patron, re.IGNORECASE):
         return f"el patrón de búsqueda podría leer secretos: {patron}"
+    for segmento in re.split(r"[/\\]", patron):
+        if segmento in ("", "*", "**"):
+            continue
+        for alternativa in _expandir_llaves(segmento):
+            if any(fnmatch.fnmatchcase(n, alternativa.lower()) for n in _NOMBRES_SECRETOS):
+                return f"el patrón de búsqueda podría leer secretos: {patron}"
+    return None
+
+
+def verificar_busqueda(ruta: str | None, raiz: Path) -> str | None:
+    """Grep/Glob desde el home (o una carpeta que lo contiene) alcanzaría ~/.ssh y otros secretos."""
+    if not ruta:
+        return None
+    p = _resolver(ruta, Path(raiz).resolve())
+    casa = Path.home().resolve()
+    if casa == p or casa.is_relative_to(p):
+        return f"búsqueda desde una carpeta que contiene tu home: {ruta}"
     return None
 
 

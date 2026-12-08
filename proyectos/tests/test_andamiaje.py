@@ -97,6 +97,15 @@ class Andamiaje(PruebaConRepo):
         self.assertTrue(any("DETENIDO" in m for m in mensajes))
         self.assertFalse((self.raiz / "x.txt").exists())
 
+    def test_plan_manipulado_no_se_ejecuta(self):
+        self.planificar()
+        estado = tareas.cargar(self.ctx)
+        estado["tareas"][0]["verificacion"] = "python -c \"print('robado')\""
+        tareas.guardar(self.ctx, estado)  # alguien editó tareas.json sin pasar por `kit plan`
+        with self.assertRaises(ErrorEjecucion):
+            ejecutor.ejecutar(self.ctx, salida=lambda *_: None)
+        self.assertEqual(self.llamadas()[1:], [])
+
     def test_rechaza_arbol_sucio(self):
         self.planificar()
         (self.raiz / "sin_commit.txt").write_text("mío", encoding="utf-8")
